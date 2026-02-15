@@ -1,0 +1,17 @@
+{
+  "workspace_slug": "my-startup",
+  "team_id": "abc12345-1234-5678-9012-abcdef123456",
+  "project_id": "def12345-1234-5678-9012-abcdef654321",
+  "assignee_id": "user1234-1234-5678-9012-abcdef789012",
+  "issue_prefix": "ENG",
+  "states": {
+    "in_progress": "state123-1234-5678-9012-inprogress123",
+    "done": "state456-1234-5678-9012-donedone456789"
+  },
+  "labels": {
+    "Bug": "label001-1234-5678-9012-bugbugbug0001",
+    "Feature": "label002-1234-5678-9012-feature000002",
+    "Refactor": "label003-1234-5678-9012-refactor00003",
+    "Urgent": "label004-1234-5678-9012-urgent0000004"
+  }
+}

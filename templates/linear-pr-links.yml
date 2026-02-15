@@ -1,0 +1,85 @@
+name: Linear PR Links
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  add-linear-links:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Extract Linear ticket IDs from commits
+        id: extract
+        env:
+          # Set your workspace slug and issue prefix here
+          WORKSPACE_SLUG: YOUR_WORKSPACE_SLUG
+          ISSUE_PREFIX: YOUR_PREFIX
+        run: |
+          BASE_SHA=${{ github.event.pull_request.base.sha }}
+          HEAD_SHA=${{ github.event.pull_request.head.sha }}
+
+          # Extract all PREFIX-XXX references from commit messages
+          TICKETS=$(git log --pretty=format:"%s" "$BASE_SHA..$HEAD_SHA" \
+            | grep -oP "${ISSUE_PREFIX}-\d+" \
+            | sort -u \
+            | tr '\n' ' ')
+
+          echo "tickets=$TICKETS" >> "$GITHUB_OUTPUT"
+
+          if [ -z "$TICKETS" ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Add Linear links to PR body
+        if: steps.extract.outputs.found == 'true'
+        env:
+          WORKSPACE_SLUG: YOUR_WORKSPACE_SLUG
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const tickets = '${{ steps.extract.outputs.tickets }}'.trim().split(/\s+/);
+            const workspace = process.env.WORKSPACE_SLUG;
+
+            // Build links section
+            const links = tickets.map(t => {
+              return `- [${t}](https://linear.app/${workspace}/issue/${t})`;
+            }).join('\n');
+
+            const marker = '<!-- linear-links -->';
+            const section = `${marker}\n## Linear Tickets\n${links}\n${marker}`;
+
+            // Get current PR body
+            const { data: pr } = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+            });
+
+            let body = pr.body || '';
+
+            // Replace existing section or append
+            if (body.includes(marker)) {
+              const regex = new RegExp(`${marker}[\\s\\S]*?${marker}`, 'g');
+              body = body.replace(regex, section);
+            } else {
+              body = body + '\n\n' + section;
+            }
+
+            await github.rest.pulls.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: context.issue.number,
+              body: body,
+            });
+
+            console.log(`Added links for: ${tickets.join(', ')}`);
